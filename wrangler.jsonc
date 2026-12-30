@@ -2,7 +2,7 @@
   "name": "solvotify-website",
   "main": "worker.mjs",
   "compatibility_date": "2026-06-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "keep_vars": true,
   "assets": { "directory": "./public" },
   "vars": { "SOLVOTIFY_WORKER": "1" }
