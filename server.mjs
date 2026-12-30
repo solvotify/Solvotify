@@ -12,18 +12,21 @@ import {
   posterPage, aboutPage, inquiryPage, privacyPage,
 } from './views.mjs';
 
-const root = fileURLToPath(new URL('.', import.meta.url));
-try {
-  process.loadEnvFile(join(root, '.env'));
-} catch (error) {
-  if (error.code !== 'ENOENT') throw error;
+const onWorker = process.env.SOLVOTIFY_WORKER === '1';
+const root = onWorker ? '' : fileURLToPath(new URL('.', import.meta.url));
+if (!onWorker) {
+  try {
+    process.loadEnvFile(join(root, '.env'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
 }
 
 const publicDirectory = join(root, 'public');
 const serviceIds = new Set([...services.map(service => service.id), 'unsure']);
 const configuredContactEmail = process.env.SOLVOTIFY_CONTACT_EMAIL?.trim() || '';
 const host = process.env.HOST || '127.0.0.1';
-const port = Number(process.env.PORT || '3000');
+export const port = onWorker ? 8080 : Number(process.env.PORT || '3000');
 const emailPattern = /^[^\s@\0]+@[^\s@\0]+\.[^\s@\0]+$/u;
 const contactEmail = emailPattern.test(configuredContactEmail) ? configuredContactEmail : businessContact.email;
 const maximumBodyBytes = 64_000;
@@ -31,8 +34,7 @@ const inquiryIdPattern = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\
 const receiptPath = '/inquiry/received';
 const receiptCookie = 'solvotify_inquiry_receipt';
 const receiptLifetime = 300;
-const receiptKey = createHmac('sha256', process.env.SUPABASE_SECRET_KEY?.trim() || randomBytes(32))
-  .update('solvotify:inquiry-receipt:v1').digest();
+let receiptKey;
 
 const assets = new Map([
   ['/styles.css', 'text/css; charset=utf-8'],
@@ -60,6 +62,8 @@ function showForm(response, path, { status = 200, values = {}, errors = {}, meth
 }
 
 function receiptSignature(value) {
+  receiptKey ??= createHmac('sha256', process.env.SUPABASE_SECRET_KEY?.trim() || randomBytes(32))
+    .update('solvotify:inquiry-receipt:v1').digest();
   return createHmac('sha256', receiptKey).update(value).digest('base64url');
 }
 
@@ -187,7 +191,7 @@ const server = createServer(async (request, response) => {
       response.end();
       return;
     }
-    if (assets.has(path)) {
+    if (!onWorker && assets.has(path)) {
       await serveAsset(path, method, response);
       return;
     }
@@ -224,6 +228,10 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(port, host, () => {
-  console.log(`Solvotify is running at http://${host}:${server.address().port}`);
-});
+if (onWorker) {
+  server.listen(port);
+} else {
+  server.listen(port, host, () => {
+    console.log(`Solvotify is running at http://${host}:${server.address().port}`);
+  });
+}
