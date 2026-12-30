@@ -3,6 +3,7 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat"],
+  "keep_vars": true,
   "assets": { "directory": "./public" },
   "vars": { "SOLVOTIFY_WORKER": "1" }
 }
